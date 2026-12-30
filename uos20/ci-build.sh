@@ -17,7 +17,7 @@ mkdir -p "$root/out"
 
 docker run --rm \
     -e TAG="$TAG" \
-    -e UOS_REV="${UOS_REV:-uos20.1}" \
+    -e UOS_REV="${UOS_REV:-uos20.2}" \
     -v "$root:/work" \
     -w /work \
     debian:10 \

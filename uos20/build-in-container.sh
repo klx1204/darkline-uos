@@ -27,10 +27,13 @@ export RUSTUP_TOOLCHAIN=1.99.1
 gcc -c -O2 -fPIC /work/uos20/gettid.c -o /work/uos20/gettid.o
 export RUSTFLAGS="-C link-arg=/work/uos20/gettid.o"
 
-version="${TAG#v}+${UOS_REV:-uos20.1}"
+version="${TAG#v}+${UOS_REV:-uos20.2}"
 cd /work
 git clone --depth 1 --branch "$TAG" https://github.com/anomalyco/darkline.git src
 cd src
+
+# UOS 20's scale lives in the environment, not KWin's Wayland scale: read it for the UI zoom.
+git apply /work/uos20/darkline-uos20.patch
 
 # Stamp the UOS revision into the app and CLI versions (the deb version and --version).
 # The source change is never committed.

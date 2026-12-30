@@ -1,0 +1,83 @@
+diff --git a/apps/desktop/src/boot.rs b/apps/desktop/src/boot.rs
+index f690e06..cbe45ea 100644
+--- a/apps/desktop/src/boot.rs
++++ b/apps/desktop/src/boot.rs
+@@ -61,6 +61,43 @@ pub fn window_size() -> (f32, f32) {
+     WINDOW_SIZE.get().copied().unwrap_or(crate::WINDOW)
+ }
+ 
++/// UOS 20's desktop scale factor: KWin reports 1x to Wayland clients and UOS passes the scale
++/// to apps through Qt's environment variables instead (Qt and XWayland then scale themselves).
++/// Applied only when the display reports 1x and Rune's own `RUNE_TEXT_SCALE` isn't set, so a
++/// real HiDPI display isn't scaled twice. `DARKLINE_UI_SCALE` overrides the detected value.
++pub fn uos_display_scale(display_scale: f32) -> f32 {
++    #[cfg(target_os = "linux")]
++    {
++        if display_scale > 1.0 + 1e-3 || std::env::var_os("RUNE_TEXT_SCALE").is_some() {
++            return 1.0;
++        }
++        let positive = |raw: &str| {
++            raw.split([';', ',', ' '])
++                .map(str::trim)
++                .find_map(|v| v.parse::<f32>().ok())
++                .filter(|v| v.is_finite() && *v > 0.0)
++        };
++        let scale = std::env::var("DARKLINE_UI_SCALE")
++            .ok()
++            .as_deref()
++            .and_then(positive)
++            .or_else(|| std::env::var("QT_SCREEN_SCALE_FACTORS").ok().as_deref().and_then(positive))
++            .or_else(|| std::env::var("DEEPIN_WINE_SCALE").ok().as_deref().and_then(positive))
++            .or_else(|| {
++                std::env::var("QT_WAYLAND_FORCE_DPI")
++                    .ok()
++                    .and_then(|v| v.trim().parse::<f32>().ok())
++                    .map(|dpi| dpi / 96.0)
++            });
++        scale.filter(|s| s.is_finite() && *s > 0.0).map_or(1.0, |s| s.clamp(0.5, 5.0))
++    }
++    #[cfg(not(target_os = "linux"))]
++    {
++        let _ = display_scale;
++        1.0
++    }
++}
++
+ /// Where the window reopens: as the session left it (`rune::App::window_placement`).
+ pub fn placement() -> Option<rune::WindowPlacement> {
+     get()?.window.map(|w| w.placement())
+diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
+index 6906fe4..540fe4e 100644
+--- a/apps/desktop/src/lib.rs
++++ b/apps/desktop/src/lib.rs
+@@ -151,7 +151,9 @@ use rune::{AppSpec, Cx, El, PopupMenuRequest, Tx, col};
+ pub const WINDOW: (f32, f32) = (1180.0, 860.0);
+ 
+ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
+-    let text_scale = app::sanitize_text_scale(cx.system_text_scale());
++    // UOS 20 reports 1x to Wayland clients and passes its scale through Qt's environment
++    // variables; fold that into the UI zoom when the display scale is 1x (boot::uos_display_scale).
++    let text_scale = app::sanitize_text_scale(cx.system_text_scale() * boot::uos_display_scale(s.scale));
+     s.observed_text_scale.set(text_scale);
+     cx.zoom(text_scale);
+     if (text_scale - 1.0).abs() > 1e-4 {
+@@ -556,13 +558,17 @@ pub fn run() {
+     if !rune::is_headless() && std::env::var_os(brand::env_var("NO_BOOT")).is_none() {
+         boot::start(true);
+     }
++    // On a 1x UOS display the UI zoom scales the layout points, so the opening window and its
++    // minimum grow by the same factor to keep the same logical size on screen.
++    let ui_scale = boot::uos_display_scale(rune::primary_display_scale().unwrap_or(1.0));
++    let (open_w, open_h) = boot::window_size();
+     let spec = AppSpec {
+         setup: Some(app::setup),
+         poll: Some(app::poll),
+         // The page's keys without modifiers, once the focused control passed them on (keymap.rs).
+         on_key: Some(keymap::after),
+-        min_size: Some((480.0, 360.0)),
+-        ..AppSpec::new(brand::NAME, boot::window_size(), app::init, view)
++        min_size: Some((480.0 * ui_scale, 360.0 * ui_scale)),
++        ..AppSpec::new(brand::NAME, (open_w * ui_scale, open_h * ui_scale), app::init, view)
+     };
+     // The tabs sit in the titlebar band, the traffic lights centred on them.
+     let app = rune::App::new(spec)
