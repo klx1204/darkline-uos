@@ -87,3 +87,8 @@ BIN_DIR=/work/target/release OUT=/work/out sh scripts/package-linux.sh deb
 dpkg -i "/work/out/darkline-${version}-linux-arm64.deb"
 darkline --version
 chmod -R a+rX /work/out
+
+# The checkout and target are root-owned (created here); remove them here so the runner user
+# can clean up or upload the workspace afterwards.
+cd /work
+rm -rf /work/src /work/target

@@ -23,7 +23,5 @@ docker run --rm \
     debian:10 \
     bash /work/uos20/build-in-container.sh
 
-rm -rf "$root/src" "$root/target"
-
 (cd "$root/out" && sha256sum -- *.deb > SHA256SUMS)
 cat "$root/out/SHA256SUMS"
