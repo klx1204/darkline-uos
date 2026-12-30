@@ -27,7 +27,7 @@ export RUSTUP_TOOLCHAIN=1.99.1
 gcc -c -O2 -fPIC /work/uos20/gettid.c -o /work/uos20/gettid.o
 export RUSTFLAGS="-C link-arg=/work/uos20/gettid.o"
 
-version="${TAG#v}+${UOS_REV:-uos20.2}"
+version="${TAG#v}+${UOS_REV:-uos20.3}"
 cd /work
 git clone --depth 1 --branch "$TAG" https://github.com/anomalyco/darkline.git src
 cd src

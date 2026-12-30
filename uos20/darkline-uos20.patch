@@ -47,21 +47,22 @@ index f690e06..cbe45ea 100644
  pub fn placement() -> Option<rune::WindowPlacement> {
      get()?.window.map(|w| w.placement())
 diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
-index 6906fe4..540fe4e 100644
+index 6906fe4..7d474a4 100644
 --- a/apps/desktop/src/lib.rs
 +++ b/apps/desktop/src/lib.rs
-@@ -151,7 +151,9 @@ use rune::{AppSpec, Cx, El, PopupMenuRequest, Tx, col};
+@@ -151,7 +151,10 @@ use rune::{AppSpec, Cx, El, PopupMenuRequest, Tx, col};
  pub const WINDOW: (f32, f32) = (1180.0, 860.0);
  
  pub fn view(s: &App, cx: &mut Cx<App>) -> El {
 -    let text_scale = app::sanitize_text_scale(cx.system_text_scale());
 +    // UOS 20 reports 1x to Wayland clients and passes its scale through Qt's environment
 +    // variables; fold that into the UI zoom when the display scale is 1x (boot::uos_display_scale).
-+    let text_scale = app::sanitize_text_scale(cx.system_text_scale() * boot::uos_display_scale(s.scale));
++    // display_scale() is the host scale alone: s.scale includes the UI zoom (env.scale).
++    let text_scale = app::sanitize_text_scale(cx.system_text_scale() * boot::uos_display_scale(s.display_scale()));
      s.observed_text_scale.set(text_scale);
      cx.zoom(text_scale);
      if (text_scale - 1.0).abs() > 1e-4 {
-@@ -556,13 +558,17 @@ pub fn run() {
+@@ -556,13 +559,17 @@ pub fn run() {
      if !rune::is_headless() && std::env::var_os(brand::env_var("NO_BOOT")).is_none() {
          boot::start(true);
      }
